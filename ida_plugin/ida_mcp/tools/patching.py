@@ -10,7 +10,7 @@ from ..errors import ToolError
 from ..ida_bridge import execute_in_ida_thread
 from ..logger import get_logger
 from .registry import ToolRegistry, ToolSpec
-from ..validation import optional_str
+from ..validation import optional_bool, optional_str
 from ._ida_util import ensure_ida, hex_bytes, require_valid_ea
 
 log = get_logger("patching")
@@ -105,28 +105,34 @@ def _patch_bytes(args: Dict[str, Any]) -> Dict[str, Any]:
 
 
 def _patch_instruction(args: Dict[str, Any]) -> Dict[str, Any]:
-    """Assemble and patch a single instruction using IDA's assembler when available."""
+    """Assemble and patch one instruction.
+
+    If the assembled encoding is shorter than the original instruction,
+    the remainder is filled with NOPs (0x90) so leftover opcode bytes
+    are not left behind (e.g. replacing a 5-byte mov with a 1-byte nop).
+    """
     ea = parse_address(args["address"])
     asm = optional_str(args, "assembly") or optional_str(args, "instruction")
     if not asm:
         raise ToolError("VALIDATION_ERROR", "assembly/instruction is required")
+    fill_nops = optional_bool(args, "fill_nops", True)
 
     def work() -> Dict[str, Any]:
         ensure_ida()
         require_valid_ea(ea)
         import ida_bytes
         import ida_idp
+        import ida_segment
         import ida_ua
 
-        # Read original instruction length for reporting.
         insn = ida_ua.insn_t()
         old_len = ida_ua.decode_insn(insn, ea)
-        original = ida_bytes.get_bytes(ea, old_len) if old_len > 0 else b""
-        original_b = bytes(original) if original else b""
+        if old_len <= 0:
+            # No defined instruction — still allow assemble+patch of produced bytes.
+            old_len = 0
+        original_b = bytes(ida_bytes.get_bytes(ea, old_len) or b"") if old_len else b""
 
-        # Assemble into buffer.
         buf = ida_idp.AssembleLine(ea, 0, ea, True, asm) if hasattr(ida_idp, "AssembleLine") else None
-        # Fallback: idaapi.assemble
         if not buf:
             try:
                 import idaapi
@@ -145,12 +151,54 @@ def _patch_instruction(args: Dict[str, Any]) -> Dict[str, Any]:
         if not data:
             raise ToolError("PATCH_FAILED", f"Assembler produced empty output for: {asm}")
 
+        padded = False
+        if old_len > 0 and len(data) < old_len:
+            if fill_nops:
+                data = data + (b"\x90" * (old_len - len(data)))
+                padded = True
+            else:
+                raise ToolError(
+                    "PATCH_FAILED",
+                    f"Assembled encoding is {len(data)} bytes but original instruction "
+                    f"is {old_len} bytes; set fill_nops=true to NOP-pad the remainder",
+                    {
+                        "assembled_size": len(data),
+                        "original_size": old_len,
+                    },
+                )
+        elif old_len > 0 and len(data) > old_len:
+            raise ToolError(
+                "PATCH_FAILED",
+                f"Assembled encoding is {len(data)} bytes, longer than the original "
+                f"{old_len}-byte instruction at {format_address(ea)}. "
+                "Use patch_bytes if you intentionally want to overwrite following bytes.",
+                {
+                    "assembled_size": len(data),
+                    "original_size": old_len,
+                    "assembled": hex_bytes(data),
+                },
+            )
+
+        seg = ida_segment.getseg(ea)
+        if not seg:
+            raise ToolError("SEGMENT_NOT_FOUND", f"No segment contains {format_address(ea)}")
+        if ea + len(data) > int(seg.end_ea):
+            raise ToolError(
+                "VALIDATION_ERROR",
+                f"Patch of {len(data)} bytes at {format_address(ea)} exceeds segment end",
+            )
+
+        # Capture original covering the full write span when we had no insn.
+        if not original_b:
+            original_b = bytes(ida_bytes.get_bytes(ea, len(data)) or b"")
+
         log.warning(
-            "PATCH insn: %s %r original=%s new=%s",
+            "PATCH insn: %s %r original=%s new=%s padded=%s",
             format_address(ea),
             asm,
             hex_bytes(original_b),
             hex_bytes(data),
+            padded,
         )
         ida_bytes.patch_bytes(ea, data)
         verify = bytes(ida_bytes.get_bytes(ea, len(data)) or b"")
@@ -160,6 +208,9 @@ def _patch_instruction(args: Dict[str, Any]) -> Dict[str, Any]:
             "assembly": asm,
             "original": hex_bytes(original_b),
             "patched": hex_bytes(data),
+            "original_size": len(original_b),
+            "patched_size": len(data),
+            "nop_padded": padded,
             "success": success,
         }
         if not success:
@@ -174,7 +225,7 @@ def register_tools(registry: ToolRegistry) -> None:
         ToolSpec(
             name="patch_bytes",
             description=(
-                "Patch raw bytes at an address. DISABLED by default â€” requires "
+                "Patch raw bytes at an address. Disabled by default — requires "
                 "IDA_MCP_ALLOW_PATCH=true. Returns original and patched hex."
             ),
             input_schema={
@@ -196,8 +247,9 @@ def register_tools(registry: ToolRegistry) -> None:
         ToolSpec(
             name="patch_instruction",
             description=(
-                "Assemble and patch one instruction. DISABLED by default â€” requires "
-                "IDA_MCP_ALLOW_PATCH=true."
+                "Assemble and patch one instruction. If shorter than the original, "
+                "NOP-pads the remainder (fill_nops=true). Disabled by default — "
+                "requires IDA_MCP_ALLOW_PATCH=true."
             ),
             input_schema={
                 "type": "object",
@@ -205,6 +257,7 @@ def register_tools(registry: ToolRegistry) -> None:
                     "address": {"type": "string"},
                     "assembly": {"type": "string"},
                     "instruction": {"type": "string"},
+                    "fill_nops": {"type": "boolean"},
                 },
                 "required": ["address"],
                 "additionalProperties": False,

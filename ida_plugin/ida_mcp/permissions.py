@@ -2,15 +2,20 @@
 
 from __future__ import annotations
 
-from .config import get_config
+from .config import load_config
 from .errors import ToolError
 from .logger import get_logger
 
 log = get_logger("permissions")
 
 
+def _cfg():
+    # Re-read config.json so menu "Reload config" / file edits apply live.
+    return load_config(force_reload=True)
+
+
 def require_write(action: str = "write") -> None:
-    cfg = get_config()
+    cfg = _cfg()
     if not cfg.allow_write:
         log.warning("Permission denied for write action: %s", action)
         raise ToolError(
@@ -22,8 +27,7 @@ def require_write(action: str = "write") -> None:
 
 
 def require_patch(action: str = "patch") -> None:
-    cfg = get_config()
-    # Patching implies write.
+    cfg = _cfg()
     if not cfg.allow_patch:
         log.warning("Permission denied for patch action: %s", action)
         raise ToolError(
@@ -35,7 +39,7 @@ def require_patch(action: str = "patch") -> None:
 
 
 def require_execution(action: str = "execute_idapython") -> None:
-    cfg = get_config()
+    cfg = _cfg()
     if not cfg.allow_execution:
         log.warning("Permission denied for execution: %s", action)
         raise ToolError(
@@ -45,7 +49,6 @@ def require_execution(action: str = "execute_idapython") -> None:
             {"action": action},
         )
     if not cfg.token:
-        # Extra safety: execution requires a configured auth token.
         raise ToolError(
             "PERMISSION_DENIED",
             "execute_idapython requires IDA_MCP_TOKEN to be configured "
@@ -55,7 +58,7 @@ def require_execution(action: str = "execute_idapython") -> None:
 
 
 def permission_status() -> dict:
-    cfg = get_config()
+    cfg = _cfg()
     return {
         "allow_write": cfg.allow_write,
         "allow_patch": cfg.allow_patch,
