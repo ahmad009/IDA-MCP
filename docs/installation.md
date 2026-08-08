@@ -37,7 +37,8 @@ System-wide plugins dir (needs admin write access to IDA install):
 
 ## After install
 
-Restart IDA once, open an IDB, then **Edit → Plugins → IDA MCP Server → Start**.
+Restart IDA once, open an IDB, then **Edit → Plugins → IDA-MCP → Start**.
+Stop with **Edit → Plugins → IDA-MCP → Stop** (or `Ctrl-Alt-M` to toggle).
 
 ## Env overrides
 

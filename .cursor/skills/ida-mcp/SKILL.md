@@ -15,7 +15,8 @@ pseudocode — pull them from the server.
 
 If tools aren't available, ask the user to start the plugin:
 
-`Edit → Plugins → IDA MCP Server → Start MCP Server`  
+`Edit → Plugins → IDA-MCP → Start` / `Stop`  
+(`Ctrl-Alt-M` toggles)
 URL: `http://127.0.0.1:8765/mcp`
 
 First call: `get_database_info`.

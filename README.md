@@ -22,7 +22,8 @@ Uninstall:
 ## Usage
 
 1. Open IDA 9.4 and load an IDB
-2. **Edit → Plugins → IDA MCP Server → Start MCP Server** (or `Ctrl-Alt-M`)
+2. **Edit → Plugins → IDA-MCP → Start** (or `Ctrl-Alt-M` to toggle)
+   - Stop: **Edit → Plugins → IDA-MCP → Stop** (or `Ctrl-Alt-M` again)
 3. Point your MCP client at `http://127.0.0.1:8765/mcp`
 
 ### Cursor

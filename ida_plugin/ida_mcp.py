@@ -63,16 +63,11 @@ class IdaMcpPlugin(idaapi.plugin_t):
         return idaapi.PLUGIN_KEEP
 
     def run(self, arg):  # noqa: ARG002
-        """Hotkey / Plugins menu run → toggle start or show status."""
+        """Hotkey / Plugins → IDA MCP Server: toggle start/stop."""
         _ensure_package_path()
-        from ida_mcp.server import get_server
-        from ida_mcp.ui import start_server_action, status_action
+        from ida_mcp.ui import toggle_server_action
 
-        server = get_server()
-        if server.is_running:
-            status_action()
-        else:
-            start_server_action()
+        toggle_server_action()
 
     def term(self):
         try:
