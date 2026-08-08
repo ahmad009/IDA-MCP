@@ -1,0 +1,67 @@
+# Python
+__pycache__/
+*.py[cod]
+*$py.class
+*.so
+.Python
+*.egg-info/
+.eggs/
+dist/
+build/
+pip-wheel-metadata/
+
+# Virtual environments
+.env
+.env.*
+.venv/
+venv/
+ENV/
+
+# Test / coverage / type checkers
+.pytest_cache/
+.mypy_cache/
+.ruff_cache/
+.coverage
+.coverage.*
+htmlcov/
+.tox/
+.nox/
+.hypothesis/
+tests/_live_*_report.json
+tests/_live_*.log
+
+# Editors / OS
+.DS_Store
+Thumbs.db
+Desktop.ini
+.idea/
+.vscode/
+*.swp
+*~
+
+# Logs & local secrets
+*.log
+local_config.json
+secrets.json
+*.pem
+*.key
+
+# IDA artifacts (never commit databases)
+*.idb
+*.i64
+*.nam
+*.til
+*.id0
+*.id1
+*.id2
+*.id3
+*.sig
+*.pdb
+
+# Local MCP overrides (keep examples/ and committed .cursor/mcp.json template)
+.cursor/mcp.local.json
+
+# Misc
+*.bak
+*.tmp
+*.temp

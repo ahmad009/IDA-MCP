@@ -1,0 +1,10 @@
+{
+  "mcpServers": {
+    "ida-mcp": {
+      "url": "http://127.0.0.1:8765/mcp",
+      "headers": {
+        "Authorization": "Bearer ${env:IDA_MCP_TOKEN}"
+      }
+    }
+  }
+}

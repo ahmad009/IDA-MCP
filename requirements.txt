@@ -1,0 +1,10 @@
+# External dependencies for the optional MCP SDK adapter / stdio bridge.
+# The IDA plugin itself uses the Python standard library only.
+#
+# Install into the SAME Python that IDA uses (see docs/installation.md):
+#   & "C:\Python313\python.exe" -m pip install -r requirements.txt
+#
+# mcp SDK is optional. The built-in Streamable HTTP server does not require it.
+
+mcp>=1.6.0,<2
+pytest>=8.0.0
